@@ -1,0 +1,153 @@
+﻿@page "/"
+@rendermode InteractiveServer
+@using System.ComponentModel.DataAnnotations
+@inject OrderApiClient OrdersApi
+
+<PageTitle>Orders</PageTitle>
+
+<h1>Orders</h1>
+<p>Create an order and confirm it. The page calls the order service through Aspire service discovery.</p>
+
+@if (_error is not null)
+{
+    <div class="alert alert-danger" role="alert">@_error</div>
+}
+
+<EditForm Model="_newOrder" OnValidSubmit="CreateOrder" FormName="new-order">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <label class="form-label" for="customer">Customer</label>
+            <InputText id="customer" class="form-control" @bind-Value="_newOrder.CustomerName" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="product">Product</label>
+            <InputText id="product" class="form-control" @bind-Value="_newOrder.Product" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="quantity">Quantity</label>
+            <InputNumber id="quantity" class="form-control" @bind-Value="_newOrder.Quantity" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="price">Unit price</label>
+            <InputNumber id="price" class="form-control" @bind-Value="_newOrder.UnitPrice" />
+        </div>
+        <div class="col-md-2 d-flex align-items-end">
+            <button class="btn btn-primary" type="submit" disabled="@_busy">Create order</button>
+        </div>
+    </div>
+</EditForm>
+
+@if (_orders is null)
+{
+    <p>Loading orders...</p>
+}
+else if (_orders.Count == 0)
+{
+    <p>No orders yet.</p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Customer</th>
+                <th>Product</th>
+                <th>Qty</th>
+                <th>Unit price</th>
+                <th>Total</th>
+                <th>Status</th>
+                <th>Created</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var order in _orders)
+            {
+                <tr>
+                    <td>@order.CustomerName</td>
+                    <td>@order.Product</td>
+                    <td>@order.Quantity</td>
+                    <td>@order.UnitPrice.ToString("0.00")</td>
+                    <td>@order.Total.ToString("0.00")</td>
+                    <td>@order.Status</td>
+                    <td>@order.CreatedAt.ToLocalTime().ToString("g")</td>
+                    <td>
+                        @if (order.Status == "Pending")
+                        {
+                            <button class="btn btn-sm btn-outline-success" type="button" disabled="@_busy" @onclick="() => ConfirmOrder(order.Id)">Confirm</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private readonly NewOrder _newOrder = new();
+    private List<OrderItem>? _orders;
+    private string? _error;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadOrders();
+    }
+
+    private async Task LoadOrders()
+    {
+        try
+        {
+            _error = null;
+            _orders = (await OrdersApi.GetOrdersAsync()).ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = $"Could not load orders: {ex.Message}";
+        }
+    }
+
+    private async Task CreateOrder()
+    {
+        _busy = true;
+        try
+        {
+            _error = null;
+            await OrdersApi.CreateOrderAsync(_newOrder);
+            _newOrder.CustomerName = "";
+            _newOrder.Product = "";
+            _newOrder.Quantity = 1;
+            _newOrder.UnitPrice = 0;
+            await LoadOrders();
+        }
+        catch (Exception ex)
+        {
+            _error = $"Could not create the order: {ex.Message}";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ConfirmOrder(Guid id)
+    {
+        _busy = true;
+        try
+        {
+            _error = null;
+            await OrdersApi.ConfirmOrderAsync(id);
+            await LoadOrders();
+        }
+        catch (Exception ex)
+        {
+            _error = $"Could not confirm the order: {ex.Message}";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

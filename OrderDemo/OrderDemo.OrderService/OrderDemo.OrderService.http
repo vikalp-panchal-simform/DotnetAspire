@@ -1,0 +1,6 @@
+@OrderDemo.OrderService_HostAddress = http://localhost:5166
+
+GET {{OrderDemo.OrderService_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
